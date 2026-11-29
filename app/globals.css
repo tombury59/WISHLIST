@@ -4106,3 +4106,33 @@ button.reserve {
   .list-end-bubble { transition: none; }
   .list-end.is-seen .list-end-peek .clovis-art img { animation: none; }
 }
+
+/* ------------------------------------------------------------------
+   21. Notes sur téléphone
+   ------------------------------------------------------------------ */
+.notes-area {
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-text-fill-color: transparent; /* Safari iPhone : texte vraiment invisible */
+}
+.notes-area::placeholder { -webkit-text-fill-color: var(--faint); }
+
+/* Safari iPhone ajoute 3 px de marge invisible à gauche et à droite du texte
+   d'un champ : on les reporte sur le miroir pour que les retours à la ligne
+   et le curseur tombent au même endroit. */
+@supports (-webkit-touch-callout: none) {
+  .notes-mirror,
+  .notes-measure {
+    padding-left: 21px;
+    padding-right: 21px;
+  }
+}
+
+/* Pendant la saisie (téléphone) : plus de barres qui flottent par-dessus la
+   ligne en cours, et les @/#/liens laissent passer les touchers (on place le
+   curseur à côté sans quitter la page). */
+body.notes-typing .tabbar { display: none; }
+body.notes-typing .notes-bar { position: static; }
+body.notes-typing .notes-mirror .mention,
+body.notes-typing .notes-mirror .note-link,
+body.notes-typing .notes-mirror .wish-ref { pointer-events: none; }

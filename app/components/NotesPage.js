@@ -152,19 +152,51 @@ export default function NotesPage({
         return;
       }
     }
-    // Une mention (@prénom ou #souhait) s'efface d'un coup.
-    if (e.key === "Backspace") {
-      const area = e.currentTarget;
-      const { selectionStart: s, selectionEnd: end } = area;
-      if (s !== end) return;
-      const m = draft.slice(0, s).match(endRe);
-      if (!m) return;
-      e.preventDefault();
-      caretRef.current = s - m[0].length;
-      onDraft(draft.slice(0, s - m[0].length) + draft.slice(s));
-      setSuggest(null);
-    }
   }
+
+  // Saisie. Une mention (@prénom ou #souhait) s'efface d'un coup : on le
+  // détecte sur le changement de texte lui-même (un seul caractère retiré à la
+  // fin d'une mention), et non sur la touche Retour arrière, que les claviers
+  // de téléphone ne signalent pas.
+  function onChange(e) {
+    let next = e.target.value;
+    let caret = e.target.selectionStart;
+    const prev = draft;
+    if (next.length === prev.length - 1 && caret === e.target.selectionEnd) {
+      const i = caret; // position du caractère retiré
+      if (prev.slice(0, i) + prev.slice(i + 1) === next) {
+        const m = prev.slice(0, i + 1).match(endRe);
+        if (m) {
+          const start = i + 1 - m[0].length;
+          next = prev.slice(0, start) + prev.slice(i + 1);
+          caret = start;
+          caretRef.current = start;
+        }
+      }
+    }
+    onDraft(next);
+    updateSuggest(next, caret);
+  }
+
+  // Sur téléphone, pendant la saisie : la barre de navigation se cache et la
+  // barre « Enregistrer » ne flotte plus (elles masquaient la ligne en cours
+  // au-dessus du clavier), et les @/#/liens ne captent plus les touchers (on
+  // peut placer le curseur juste à côté sans quitter la page).
+  const touch = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+  function setTyping(on) {
+    if (!touch) return;
+    document.body.classList.toggle("notes-typing", on);
+  }
+  useEffect(() => () => document.body.classList.remove("notes-typing"), []);
+
+  // La liste de suggestions reste entièrement dans l'éditeur (bord droit).
+  const listRef = useRef(null);
+  useLayoutEffect(() => {
+    const l = listRef.current;
+    if (!l || !suggestPos) return;
+    const max = l.parentElement.clientWidth - l.offsetWidth - 8;
+    l.style.left = Math.max(8, Math.min(suggestPos.left, max)) + "px";
+  }, [suggestPos, suggest]);
 
   // ---------- Chargement / erreur ----------
   if (!notes) {
@@ -260,13 +292,14 @@ export default function NotesPage({
             maxLength={NOTES_MAX}
             placeholder="Écris ce que tu veux : idées de cadeaux, tailles, rappels… Tape @ pour citer quelqu'un, # pour citer un souhait."
             spellCheck
-            onChange={(e) => {
-              onDraft(e.target.value);
-              updateSuggest(e.target.value, e.target.selectionStart);
-            }}
+            onChange={onChange}
             onKeyDown={onKeyDown}
             onClick={(e) => updateSuggest(draft, e.currentTarget.selectionStart)}
-            onBlur={() => setTimeout(() => setSuggest(null), 150)}
+            onFocus={() => setTyping(true)}
+            onBlur={() => {
+              setTyping(false);
+              setTimeout(() => setSuggest(null), 300);
+            }}
             aria-label="Mes notes"
           />
           {/* Clone caché qui sert à mesurer où se trouve le « @ » ou le « # ». */}
@@ -274,6 +307,7 @@ export default function NotesPage({
 
           {suggest && suggestPos && (
             <ul
+              ref={listRef}
               className={"mention-list" + (suggest.kind === "#" ? " mention-list-wide" : "")}
               role="listbox"
               style={{ top: suggestPos.top + 4, left: suggestPos.left }}
@@ -287,11 +321,11 @@ export default function NotesPage({
                       role="option"
                       aria-selected={i === suggest.index}
                       className={"mention-option" + (i === suggest.index ? " is-on" : "")}
-                      // mousedown : agit avant que le champ perde le focus
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        pick(item);
-                      }}
+                      // mousedown bloqué : le champ garde le focus (le clavier
+                      // du téléphone reste ouvert) ; le choix se fait au toucher
+                      // complet, ce qui laisse faire défiler la liste.
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => pick(item)}
                     >
                       <Avatar name={isWish ? item.member : item} size="xs" />
                       {isWish ? (
