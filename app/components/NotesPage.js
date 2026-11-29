@@ -178,16 +178,33 @@ export default function NotesPage({
     updateSuggest(next, caret);
   }
 
-  // Sur téléphone, pendant la saisie : la barre de navigation se cache et la
-  // barre « Enregistrer » ne flotte plus (elles masquaient la ligne en cours
-  // au-dessus du clavier), et les @/#/liens ne captent plus les touchers (on
-  // peut placer le curseur juste à côté sans quitter la page).
+  // Sur téléphone, pendant la saisie, on écrit dans un champ de texte normal
+  // (texte visible) : le miroir coloré est masqué. Superposer les deux n'est
+  // pas fiable sur iPhone (Safari décale le texte et dessine lui-même le mot
+  // en cours de frappe), ce qui faussait la position du curseur. Le texte
+  // coloré et cliquable revient dès que le clavier se ferme.
+  // Aussi : la barre de navigation se cache et la barre « Enregistrer » ne
+  // flotte plus (elles masquaient la ligne en cours au-dessus du clavier).
   const touch = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+  const [typing, setTypingState] = useState(false);
   function setTyping(on) {
     if (!touch) return;
+    setTypingState(on);
     document.body.classList.toggle("notes-typing", on);
   }
   useEffect(() => () => document.body.classList.remove("notes-typing"), []);
+
+  // En saisie (téléphone), le champ prend la hauteur de son propre texte.
+  useLayoutEffect(() => {
+    const a = areaRef.current;
+    if (!a) return;
+    if (typing) {
+      a.style.height = "auto";
+      a.style.height = a.scrollHeight + "px";
+    } else {
+      a.style.height = "";
+    }
+  }, [typing, draft]);
 
   // La liste de suggestions reste entièrement dans l'éditeur (bord droit).
   const listRef = useRef(null);
@@ -232,7 +249,7 @@ export default function NotesPage({
       <NotesHead me={me} />
 
       <div className="card notes-card">
-        <div className="notes-editor">
+        <div className={"notes-editor" + (typing ? " is-typing" : "")}>
           {/* Le miroir : même texte, mis en valeur et cliquable. */}
           <div className="notes-text notes-mirror" aria-hidden="true">
             {parts.map((p, i) => {

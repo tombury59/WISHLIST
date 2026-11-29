@@ -4136,3 +4136,15 @@ body.notes-typing .notes-bar { position: static; }
 body.notes-typing .notes-mirror .mention,
 body.notes-typing .notes-mirror .note-link,
 body.notes-typing .notes-mirror .wish-ref { pointer-events: none; }
+
+/* Téléphone, en saisie : champ de texte normal, texte visible ; le miroir
+   coloré est masqué (il revient quand le clavier se ferme). */
+.notes-editor.is-typing .notes-mirror { display: none; }
+.notes-editor.is-typing .notes-area {
+  position: relative;
+  inset: auto;
+  display: block;
+  min-height: 52vh;
+  color: var(--text);
+  -webkit-text-fill-color: var(--text);
+}
