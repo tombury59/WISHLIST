@@ -19,7 +19,7 @@ export default function RichText({ text, onMention, className = "" }) {
           >
             {p.url}
           </a>
-        ) : p.name ? (
+        ) : (
           <button
             key={i}
             type="button"
@@ -30,9 +30,6 @@ export default function RichText({ text, onMention, className = "" }) {
           >
             @{p.name}
           </button>
-        ) : (
-          // Pas de #souhait dans les commentaires : texte simple.
-          `#${p.wish}`
         )
       )}
     </span>

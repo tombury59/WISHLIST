@@ -1,16 +1,8 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { avatarColor, timeAgo } from "../lib/format";
-import {
-  buildEndRe,
-  buildTokenRe,
-  linkHref,
-  matchMembers,
-  matchWishes,
-  tokenize,
-  typingQuery,
-} from "../lib/richtext";
+import { MENTION_END_RE, linkHref, matchMembers, tokenize, typingQuery } from "../lib/richtext";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
 import ClovisArt from "./ClovisArt";
@@ -21,7 +13,6 @@ import ClovisArt from "./ClovisArt";
 // affiche le même texte, mis en valeur. Les deux ont exactement la même mise en
 // forme, donc le curseur tombe pile. Dans le miroir :
 //   - @Prénom   : couleur de la personne, ouvre sa liste ;
-//   - #Souhait  : couleur de son propriétaire, ouvre sa liste sur ce souhait ;
 //   - liens     : soulignés, ouverts dans un nouvel onglet.
 //
 // Pas d'enregistrement automatique : bouton « Enregistrer » (ou Ctrl/Cmd+S).
@@ -39,27 +30,15 @@ export default function NotesPage({
   onSave, // async () => void
   onRetry,
   onMention, // (prénom) => void
-  wishes = [], // [{ id, name, member }] : souhaits citables avec #
-  onWish, // (membre, idSouhait) => void
 }) {
   const areaRef = useRef(null);
   const measureRef = useRef(null);
   const caretRef = useRef(null); // position du curseur à remettre après un changement
-  const [suggest, setSuggest] = useState(null); // { kind, start, query, items, index }
+  const [suggest, setSuggest] = useState(null); // { start, query, items, index }
   const [suggestPos, setSuggestPos] = useState(null);
   const [status, setStatus] = useState(""); // "", "saving", "saved", "error"
 
   const dirty = notes !== null && draft !== notes.text;
-
-  // Expressions construites à partir des noms de souhaits du moment.
-  const wishNamesKey = wishes.map((w) => w.name).join("\u0000");
-  const { tokenRe, endRe, byName } = useMemo(() => {
-    const names = wishes.map((w) => w.name);
-    const byName = new Map();
-    for (const w of wishes) if (!byName.has(w.name)) byName.set(w.name, w);
-    return { tokenRe: buildTokenRe(names), endRe: buildEndRe(names), byName };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wishNamesKey]);
 
   // Remet le curseur au bon endroit après un remplacement (mention, effacement).
   useLayoutEffect(() => {
@@ -98,9 +77,9 @@ export default function NotesPage({
   }
 
   function updateSuggest(text, caret) {
-    const q = typingQuery(text, caret, { wishes: wishes.length > 0 });
+    const q = typingQuery(text, caret);
     if (!q) return setSuggest(null);
-    const items = q.kind === "@" ? matchMembers(q.query) : matchWishes(wishes, q.query);
+    const items = matchMembers(q.query);
     if (!items.length) return setSuggest(null);
     setSuggest((cur) => ({
       ...q,
@@ -119,7 +98,7 @@ export default function NotesPage({
     if (!suggest) return;
     const area = areaRef.current;
     const caret = area ? area.selectionStart : suggest.start + suggest.query.length + 1;
-    const insert = suggest.kind === "@" ? `@${item} ` : `#${item.name} `;
+    const insert = `@${item} `;
     const next = draft.slice(0, suggest.start) + insert + draft.slice(caret);
     if (next.length > NOTES_MAX) return;
     caretRef.current = suggest.start + insert.length;
@@ -154,7 +133,7 @@ export default function NotesPage({
     }
   }
 
-  // Saisie. Une mention (@prénom ou #souhait) s'efface d'un coup : on le
+  // Saisie. Une mention (@prénom) s'efface d'un coup : on le
   // détecte sur le changement de texte lui-même (un seul caractère retiré à la
   // fin d'une mention), et non sur la touche Retour arrière, que les claviers
   // de téléphone ne signalent pas.
@@ -165,7 +144,7 @@ export default function NotesPage({
     if (next.length === prev.length - 1 && caret === e.target.selectionEnd) {
       const i = caret; // position du caractère retiré
       if (prev.slice(0, i) + prev.slice(i + 1) === next) {
-        const m = prev.slice(0, i + 1).match(endRe);
+        const m = prev.slice(0, i + 1).match(MENTION_END_RE);
         if (m) {
           const start = i + 1 - m[0].length;
           next = prev.slice(0, start) + prev.slice(i + 1);
@@ -241,7 +220,7 @@ export default function NotesPage({
     );
   }
 
-  const parts = tokenize(draft, tokenRe);
+  const parts = tokenize(draft);
   const near = draft.length > NOTES_MAX * 0.9;
 
   return (
@@ -285,20 +264,7 @@ export default function NotesPage({
                   </button>
                 );
               }
-              const w = byName.get(p.wish);
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  tabIndex={-1}
-                  className="wish-ref"
-                  style={{ "--c": avatarColor(w.member) }}
-                  onClick={() => onWish(w.member, w.id)}
-                  title={`Voir ce souhait dans la liste de ${w.member}`}
-                >
-                  #{p.wish}
-                </button>
-              );
+              return null;
             })}
             {"​"}
           </div>
@@ -307,7 +273,7 @@ export default function NotesPage({
             className="notes-text notes-area"
             value={draft}
             maxLength={NOTES_MAX}
-            placeholder="Écris ce que tu veux : idées de cadeaux, tailles, rappels… Tape @ pour citer quelqu'un, # pour citer un souhait."
+            placeholder="Écris ce que tu veux : idées de cadeaux, tailles, rappels… Tape @ pour citer quelqu'un."
             spellCheck
             onChange={onChange}
             onKeyDown={onKeyDown}
@@ -319,20 +285,19 @@ export default function NotesPage({
             }}
             aria-label="Mes notes"
           />
-          {/* Clone caché qui sert à mesurer où se trouve le « @ » ou le « # ». */}
+          {/* Clone caché qui sert à mesurer où se trouve le « @ ». */}
           <div ref={measureRef} className="notes-text notes-measure" aria-hidden="true" />
 
           {suggest && suggestPos && (
             <ul
               ref={listRef}
-              className={"mention-list" + (suggest.kind === "#" ? " mention-list-wide" : "")}
+              className="mention-list"
               role="listbox"
               style={{ top: suggestPos.top + 4, left: suggestPos.left }}
             >
               {suggest.items.map((item, i) => {
-                const isWish = suggest.kind === "#";
                 return (
-                  <li key={isWish ? item.id : item}>
+                  <li key={item}>
                     <button
                       type="button"
                       role="option"
@@ -344,15 +309,8 @@ export default function NotesPage({
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => pick(item)}
                     >
-                      <Avatar name={isWish ? item.member : item} size="xs" />
-                      {isWish ? (
-                        <span className="mention-option-text">
-                          <span className="mention-option-name">{item.name}</span>
-                          <small>{item.member === me ? "Ma liste" : item.member}</small>
-                        </span>
-                      ) : (
-                        <span>{item}</span>
-                      )}
+                      <Avatar name={item} size="xs" />
+                      <span>{item}</span>
                     </button>
                   </li>
                 );
