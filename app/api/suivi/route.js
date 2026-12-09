@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { MEMBER_NAMES } from "../../lib/members";
 import { kv } from "../../lib/kv";
 import { checkPin, unauthorized } from "../_lib/auth";
+import { isPeriodId, periodField } from "../_lib/periods";
 
 export const dynamic = "force-dynamic";
 
@@ -32,30 +33,33 @@ function clean(rows) {
   return out;
 }
 
-// GET /api/suivi?member=X -> { rows | null, at }   (null : jamais enregistré)
+// GET /api/suivi?member=X&period=P -> { rows | null, at }   (null : jamais enregistré)
 export async function GET(request) {
   if (!checkPin(request)) return unauthorized();
-  const member = new URL(request.url).searchParams.get("member") || "";
-  if (!MEMBER_NAMES.includes(member)) {
-    return NextResponse.json({ error: "Membre inconnu" }, { status: 400 });
+  const params = new URL(request.url).searchParams;
+  const member = params.get("member") || "";
+  const period = params.get("period") || "";
+  if (!MEMBER_NAMES.includes(member) || (period && !isPeriodId(period))) {
+    return NextResponse.json({ error: "Demande invalide" }, { status: 400 });
   }
-  const data = await kv.hget(SUIVI_KEY, member);
+  const data = await kv.hget(SUIVI_KEY, periodField(member, period));
   return NextResponse.json({ rows: data?.rows ?? null, at: data?.at || null });
 }
 
-// PUT /api/suivi { member, rows } -> { at }
+// PUT /api/suivi { member, period, rows } -> { at }
 export async function PUT(request) {
   if (!checkPin(request)) return unauthorized();
   const body = await request.json().catch(() => ({}));
   const member = body.member || "";
-  if (!MEMBER_NAMES.includes(member)) {
-    return NextResponse.json({ error: "Membre inconnu" }, { status: 400 });
+  const period = body.period || "";
+  if (!MEMBER_NAMES.includes(member) || (period && !isPeriodId(period))) {
+    return NextResponse.json({ error: "Demande invalide" }, { status: 400 });
   }
   const rows = clean(body.rows);
   if (!rows) {
     return NextResponse.json({ error: "Tableau invalide" }, { status: 400 });
   }
   const at = Date.now();
-  await kv.hset(SUIVI_KEY, { [member]: { rows, at } });
+  await kv.hset(SUIVI_KEY, { [periodField(member, period)]: { rows, at } });
   return NextResponse.json({ at });
 }

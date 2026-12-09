@@ -4409,3 +4409,136 @@ body.notes-typing .notes-mirror .note-link { pointer-events: none; }
     scrollbar-color: color-mix(in srgb, var(--text) 18%, transparent) transparent;
   }
 }
+
+/* ------------------------------------------------------------------
+   25. Notes : périodes (« Noël 2026 », « Anniv Sam 2027 »…)
+   ------------------------------------------------------------------ */
+.periods-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.period-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 132px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%),
+    var(--surface);
+  transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+.period-card:hover {
+  border-color: var(--accent-line);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+
+.period-open {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 18px 16px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.period-name {
+  padding-right: 64px; /* place des boutons Renommer / Supprimer */
+  font-family: var(--font-title);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.period-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+.period-actions {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 2px;
+  color: var(--faint);
+}
+
+/* Nouvelle période */
+.period-new {
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-style: dashed;
+  border-color: var(--border-strong);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.period-new:hover { color: var(--text); }
+.period-plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.period-new-label { font-weight: 600; }
+
+.period-card.is-editing {
+  justify-content: center;
+  gap: 12px;
+  padding: 16px;
+  transform: none;
+}
+.period-input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--accent-line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-family: var(--font-title);
+  font-size: 18px; /* > 16 px : pas de zoom automatique sur iPhone */
+  font-weight: 600;
+}
+.period-input:focus { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.period-new-actions { display: flex; justify-content: flex-end; gap: 8px; width: 100%; }
+
+/* Retour aux périodes */
+.notes-back {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--surface-2);
+}
+
+@media (max-width: 600px) {
+  .periods-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .period-card { min-height: 116px; }
+  .period-name { font-size: 18px; padding-right: 0; padding-top: 22px; }
+  .period-open { padding: 14px; }
+  .period-actions { top: 6px; right: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .period-card, .period-card:hover { transition: none; transform: none; }
+}

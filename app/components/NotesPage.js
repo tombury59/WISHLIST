@@ -309,14 +309,21 @@ export default function NotesPage({
   );
 }
 
-export function NotesHead({ me }) {
+// En-tête de « Mes notes ». Dans une période : son nom et un bouton retour.
+export function NotesHead({ me, title = "Mes notes", onBack }) {
   return (
     <header className="page-head">
-      <span className="page-avatar notes-icon">
-        <Icon name="note" size={24} />
-      </span>
+      {onBack ? (
+        <button className="icon-btn notes-back" onClick={onBack} aria-label="Toutes les périodes" title="Toutes les périodes">
+          <Icon name="chevronLeft" size={22} />
+        </button>
+      ) : (
+        <span className="page-avatar notes-icon">
+          <Icon name="note" size={24} />
+        </span>
+      )}
       <div className="page-titles">
-        <h1 className="page-title">Mes notes</h1>
+        <h1 className="page-title">{title}</h1>
         <p className="page-sub">
           <Icon name="lock" size={13} className="inline-icon" /> Rien qu'à toi, {me} : personne
           d'autre ne les voit.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MEMBERS } from "../lib/members";
 import { norm } from "../lib/richtext";
 import { request } from "../lib/http";
@@ -54,25 +54,33 @@ function defaultRows(me) {
   return MEMBERS.filter((m) => m !== me).map((m) => ({ id: newRowId(), who: m, gift: "" }));
 }
 
-export function useSuivi(pin, me, enabled, online) {
+// `period` : la période ouverte (« Noël 2026 »…) ; chaque période a son suivi.
+export function useSuivi(pin, me, enabled, online, period) {
   const [rows, setRows] = useState(null); // lignes affichées (avec les modifications)
   const [saved, setSaved] = useState(null); // dernières lignes enregistrées
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const periodRef = useRef(period);
+  periodRef.current = period;
 
-  // Changement de profil / déconnexion : on repart de zéro.
+  // Changement de profil, de période / déconnexion : on repart de zéro.
   useEffect(() => {
     setRows(null);
     setSaved(null);
     setError("");
-  }, [me, enabled]);
+  }, [me, enabled, period]);
 
   async function load() {
-    if (!me) return;
+    if (!me || !period) return;
+    const asked = period;
     setLoading(true);
     setError("");
     try {
-      const data = await request(`/api/suivi?member=${encodeURIComponent(me)}`, pin);
+      const data = await request(
+        `/api/suivi?member=${encodeURIComponent(me)}&period=${encodeURIComponent(period)}`,
+        pin
+      );
+      if (periodRef.current !== asked) return; // réponse d'une autre période
       const initial = data.rows ? groupRows(data.rows) : defaultRows(me);
       setRows(initial);
       setSaved(initial);
@@ -96,7 +104,7 @@ export function useSuivi(pin, me, enabled, online) {
     const current = rows;
     await request("/api/suivi", pin, {
       method: "PUT",
-      body: JSON.stringify({ member: me, rows: current }),
+      body: JSON.stringify({ member: me, period, rows: current }),
     });
     setSaved(current);
   }

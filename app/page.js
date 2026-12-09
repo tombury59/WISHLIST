@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "./hooks/useAuth";
 import { useWishes } from "./hooks/useWishes";
 import { useReservations } from "./hooks/useReservations";
@@ -31,6 +31,8 @@ import GiftsPage from "./components/GiftsPage";
 import ActivityPage from "./components/ActivityPage";
 import NotesPage, { NotesHead } from "./components/NotesPage";
 import SuiviTable from "./components/SuiviTable";
+import PeriodsPage from "./components/PeriodsPage";
+import { usePeriods } from "./hooks/usePeriods";
 import { useSuivi } from "./hooks/useSuivi";
 import ConfirmModal from "./components/ConfirmModal";
 import EditModal from "./components/EditModal";
@@ -155,7 +157,12 @@ export default function Home() {
   // Réservations visibles par `me` (jamais celles de sa propre liste).
   const resa = useReservations(pin, me, auth.authed);
 
-  // ---------- Notes perso (une page par membre, enregistrée à la main) ----------
+  // ---------- Notes perso, rangées par période, enregistrées à la main ----------
+  // Accueil : les périodes (« Noël 2026 »…) ; on en ouvre une pour y écrire
+  // ses notes et suivre ses cadeaux.
+  const periodsApi = usePeriods(pin, me, auth.authed, online);
+  const [notesPeriod, setNotesPeriod] = useState(null); // période ouverte (id) ou null
+  const openPeriod = periodsApi.periods?.find((p) => p.id === notesPeriod) || null;
   const [notes, setNotes] = useState(null); // { text, at } une fois chargées
   const [notesDraft, setNotesDraft] = useState("");
   const [notesLoading, setNotesLoading] = useState(false);
@@ -163,22 +170,31 @@ export default function Home() {
   const notesDirty = notes !== null && notesDraft !== notes.text;
   // Onglets de la rubrique Notes : la page libre, ou le tableau de suivi.
   const [notesTab, setNotesTab] = useState("notes"); // "notes" | "suivi"
-  const suivi = useSuivi(pin, me, auth.authed, online);
+  const suivi = useSuivi(pin, me, auth.authed, online, notesPeriod);
   // Modifications en attente dans l'un ou l'autre onglet.
   const unsaved = notesDirty || suivi.dirty;
   // Le suivi se charge à sa première ouverture (1 requête), puis reste en mémoire.
   useEffect(() => {
-    if (section === "notes" && notesTab === "suivi" && auth.authed && me && !suivi.rows && !suivi.loading && !suivi.error)
+    if (section === "notes" && notesPeriod && notesTab === "suivi" && auth.authed && me && !suivi.rows && !suivi.loading && !suivi.error)
       suivi.load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [section, notesTab, auth.authed, me, suivi.rows]);
+  }, [section, notesPeriod, notesTab, auth.authed, me, suivi.rows]);
+
+  // Les périodes se chargent à la première ouverture de la rubrique (1 requête).
+  useEffect(() => {
+    if (section === "notes" && auth.authed && me && !periodsApi.periods && !periodsApi.loading && !periodsApi.error)
+      periodsApi.load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [section, auth.authed, me, periodsApi.periods]);
 
   async function loadNotes() {
-    if (!me) return;
+    if (!me || !notesPeriod) return;
+    const asked = notesPeriod;
     setNotesLoading(true);
     setNotesError("");
     try {
-      const data = await notesApi.getNotes(pin, me);
+      const data = await notesApi.getNotes(pin, me, asked);
+      if (notesPeriodRef.current !== asked) return; // réponse d'une autre période
       setNotes(data);
       setNotesDraft(data.text || "");
     } catch {
@@ -192,22 +208,34 @@ export default function Home() {
 
   async function saveNotes() {
     const text = notesDraft;
-    const { at } = await notesApi.saveNotes(pin, { member: me, text });
+    const { at } = await notesApi.saveNotes(pin, { member: me, period: notesPeriod, text });
     setNotes({ text, at });
   }
 
-  // Chargées à la première ouverture de la rubrique (1 requête), puis gardées.
+  // Chargées à l'ouverture d'une période (1 requête), puis gardées.
+  const notesPeriodRef = useRef(notesPeriod);
+  notesPeriodRef.current = notesPeriod;
   useEffect(() => {
-    if (section === "notes" && auth.authed && me && !notes && !notesLoading) loadNotes();
+    if (section === "notes" && notesPeriod && auth.authed && me && !notes && !notesLoading) loadNotes();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [section, auth.authed, me]);
+  }, [section, auth.authed, me, notesPeriod, notes]);
 
-  // Changement de profil / déconnexion : on oublie les notes du précédent.
+  // Changement de profil, de période / déconnexion : on oublie les notes.
   useEffect(() => {
     setNotes(null);
     setNotesDraft("");
     setNotesError("");
+  }, [me, auth.authed, notesPeriod]);
+  useEffect(() => {
+    setNotesPeriod(null);
   }, [me, auth.authed]);
+
+  // En revenant dans « Mes notes », on repart de l'accueil des périodes (sauf
+  // s'il reste des modifications non enregistrées dans la période ouverte).
+  useEffect(() => {
+    if (section !== "notes" && !unsaved) setNotesPeriod(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [section]);
 
   // Bouton « Enregistrer » commun aux onglets Notes et Suivi : enregistre ce
   // qui a changé dans l'un et l'autre (pas d'enregistrement automatique).
@@ -271,6 +299,14 @@ export default function Home() {
     } else {
       action();
     }
+  }
+  const backToPeriods = () => leaveNotes(() => setNotesPeriod(null));
+  function requestDeletePeriod(period) {
+    askConfirm(
+      `Supprimer « ${period.name} » avec ses notes et son suivi des cadeaux ?`,
+      () => periodsApi.remove(period.id).catch(() => {}),
+      "Supprimer"
+    );
   }
   const guardedGo = (next) => (next === "notes" ? go(next) : leaveNotes(() => go(next)));
   const guardedOpenList = (member) => leaveNotes(() => openList(member));
@@ -525,9 +561,10 @@ export default function Home() {
       mascot: "point",
       text: (
         <>
-          Tes <strong>notes</strong>, rien qu'à toi&nbsp;: personne d'autre ne peut les lire.
-          Tape <strong>@</strong> pour citer quelqu'un. Et dans <strong>Suivi des cadeaux</strong>,
-          coche où en est chaque cadeau&nbsp;: commandé, livré, emballé, envoyé.
+          Tes <strong>notes</strong>, rien qu'à toi. Crée une <strong>période</strong> par
+          occasion (Noël 2026, Anniv Sam…)&nbsp;: dans chacune, tes notes (tape <strong>@</strong>{" "}
+          pour citer quelqu'un) et le <strong>suivi de tes cadeaux</strong>, commandé, livré,
+          emballé, envoyé.
         </>
       ),
     },
@@ -779,9 +816,28 @@ export default function Home() {
 
         {/* ================= ACTIVITÉ ================= */}
         {/* ================= NOTES ================= */}
-        {section === "notes" && (
+        {section === "notes" && !notesPeriod && (
           <section className="page notes-page">
             <NotesHead me={me} />
+            <PeriodsPage
+              periods={periodsApi.periods}
+              loading={periodsApi.loading}
+              error={periodsApi.error}
+              online={online}
+              onRetry={periodsApi.load}
+              onOpen={(id) => {
+                setNotesTab("notes");
+                setNotesPeriod(id);
+              }}
+              onCreate={periodsApi.create}
+              onRename={periodsApi.rename}
+              onDelete={requestDeletePeriod}
+            />
+          </section>
+        )}
+        {section === "notes" && notesPeriod && (
+          <section className="page notes-page">
+            <NotesHead me={me} title={openPeriod?.name || "Mes notes"} onBack={backToPeriods} />
             <div className="filter notes-tabs" role="tablist" aria-label="Mes notes">
               <button
                 role="tab"
