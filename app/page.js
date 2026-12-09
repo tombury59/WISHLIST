@@ -226,6 +226,12 @@ export default function Home() {
   useEffect(() => {
     if (unsaved && saveStatus === "saved") setSaveStatus("");
   }, [unsaved, saveStatus]);
+  // « Enregistré ✓ » reste affiché un court instant, puis la barre se cache.
+  useEffect(() => {
+    if (saveStatus !== "saved") return;
+    const t = setTimeout(() => setSaveStatus(""), 1500);
+    return () => clearTimeout(t);
+  }, [saveStatus]);
   // Ctrl/Cmd+S dans la rubrique Notes (les deux onglets).
   useEffect(() => {
     if (section !== "notes") return;
@@ -824,8 +830,9 @@ export default function Home() {
               />
             )}
 
-            {/* Enregistrement commun aux deux onglets */}
-            {(notes || suivi.rows) && (
+            {/* Enregistrement commun aux deux onglets : la barre n'apparaît que
+                s'il y a quelque chose à enregistrer (ou juste après). */}
+            {(notes || suivi.rows) && (unsaved || saveStatus !== "") && (
               <div className="notes-bar">
                 <span className={"notes-status" + (unsaved ? " is-dirty" : "")}>
                   {saveStatus === "saving"
@@ -834,9 +841,7 @@ export default function Home() {
                     ? "Échec de l'enregistrement, réessaie."
                     : unsaved
                     ? "Modifications non enregistrées"
-                    : saveStatus === "saved"
-                    ? "Enregistré ✓"
-                    : "Tout est enregistré"}
+                    : "Enregistré ✓"}
                 </span>
                 <button
                   className="btn btn-primary"
