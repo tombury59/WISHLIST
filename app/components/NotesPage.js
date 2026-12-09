@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { avatarColor, timeAgo } from "../lib/format";
+import { avatarColor } from "../lib/format";
 import { MENTION_END_RE, linkHref, matchMembers, tokenize, typingQuery } from "../lib/richtext";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
@@ -15,7 +15,8 @@ import ClovisArt from "./ClovisArt";
 //   - @Prénom   : couleur de la personne, ouvre sa liste ;
 //   - liens     : soulignés, ouverts dans un nouvel onglet.
 //
-// Pas d'enregistrement automatique : bouton « Enregistrer » (ou Ctrl/Cmd+S).
+// Pas d'enregistrement automatique : bouton « Enregistrer » commun aux onglets
+// Notes et Suivi (ou Ctrl/Cmd+S), géré par la page.
 
 export const NOTES_MAX = 10000;
 
@@ -27,7 +28,7 @@ export default function NotesPage({
   draft,
   onDraft,
   online,
-  onSave, // async () => void
+  onSave, // () => void : enregistre tout (bouton commun, ou Ctrl/Cmd+S)
   onRetry,
   onMention, // (prénom) => void
 }) {
@@ -36,9 +37,6 @@ export default function NotesPage({
   const caretRef = useRef(null); // position du curseur à remettre après un changement
   const [suggest, setSuggest] = useState(null); // { start, query, items, index }
   const [suggestPos, setSuggestPos] = useState(null);
-  const [status, setStatus] = useState(""); // "", "saving", "saved", "error"
-
-  const dirty = notes !== null && draft !== notes.text;
 
   // Remet le curseur au bon endroit après un remplacement (mention, effacement).
   useLayoutEffect(() => {
@@ -49,21 +47,6 @@ export default function NotesPage({
     }
   }, [draft]);
 
-  // Un changement après un enregistrement efface le « Enregistré ».
-  useEffect(() => {
-    if (dirty && status === "saved") setStatus("");
-  }, [dirty, status]);
-
-  async function save() {
-    if (!dirty || !online || status === "saving") return;
-    setStatus("saving");
-    try {
-      await onSave();
-      setStatus("saved");
-    } catch {
-      setStatus("error");
-    }
-  }
 
   // Position (dans l'éditeur) d'un index du texte : mesurée sur un clone caché.
   function coordsAt(index) {
@@ -109,8 +92,7 @@ export default function NotesPage({
 
   function onKeyDown(e) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-      e.preventDefault();
-      save();
+      e.preventDefault(); // Ctrl/Cmd+S : géré par la page (enregistre tout)
       return;
     }
     if (suggest) {
@@ -318,32 +300,11 @@ export default function NotesPage({
         </div>
       </div>
 
-      <div className="notes-bar">
-        <span className={"notes-status" + (dirty ? " is-dirty" : "")}>
-          {status === "saving"
-            ? "Enregistrement…"
-            : status === "error"
-            ? "Échec de l'enregistrement, réessaie."
-            : dirty
-            ? "Modifications non enregistrées"
-            : status === "saved"
-            ? "Enregistré ✓"
-            : notes.at
-            ? `Enregistré ${timeAgo(notes.at)}`
-            : "Rien d'enregistré pour l'instant"}
-          {near && ` · ${draft.length} / ${NOTES_MAX}`}
-        </span>
-        <button
-          className="btn btn-primary"
-          onClick={save}
-          disabled={!dirty || !online || status === "saving"}
-          title={online ? "Enregistrer (Ctrl+S)" : "Enregistrement possible seulement en ligne"}
-        >
-          <Icon name="check" size={17} strokeWidth={2.2} />
-          Enregistrer
-        </button>
-      </div>
-      {!online && <p className="hint">Hors ligne : tu pourras enregistrer au retour du réseau.</p>}
+      {near && (
+        <p className="hint hint-quiet">
+          {draft.length} / {NOTES_MAX} caractères
+        </p>
+      )}
     </div>
   );
 }

@@ -4284,3 +4284,10 @@ body.notes-typing .notes-mirror .note-link { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   .suivi-step.is-on .suivi-box { animation: none; }
 }
+
+/* Suivi : lignes d'une même personne regroupées (sans séparation, prénom
+   estompé : on voit d'un coup d'œil les cadeaux de chacun). */
+.suivi-row.is-grouped { border-top-color: transparent; padding-top: 2px; }
+.suivi-row.is-grouped .suivi-who:not(:focus) { opacity: 0.45; }
+.suivi-row.is-grouped .avatar,
+.suivi-row.is-grouped .suivi-who-icon { visibility: hidden; }

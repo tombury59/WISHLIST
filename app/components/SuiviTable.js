@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MEMBERS } from "../lib/members";
 import { avatarColor } from "../lib/format";
-import { STEPS, newRowId } from "../hooks/useSuivi";
+import { STEPS, canonWho, groupRows, newRowId, samePerson } from "../hooks/useSuivi";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
 import ClovisArt from "./ClovisArt";
@@ -12,8 +12,8 @@ import ClovisArt from "./ClovisArt";
 // Une ligne = une personne + un cadeau, avec 4 cases : commandé, livré,
 // emballé, envoyé. On peut ajouter des lignes (deux cadeaux pour une même
 // personne, ou quelqu'un qui n'est pas dans l'appli) et en supprimer.
-// Enregistrement automatique (voir useSuivi).
-export default function SuiviTable({ rows, loading, error, status, online, onRetry, update, onConfirm }) {
+// Enregistrement avec le bouton « Enregistrer » commun aux onglets (page).
+export default function SuiviTable({ rows, loading, error, online, onRetry, update, onConfirm }) {
   const [focusId, setFocusId] = useState(null); // ligne ajoutée : on place le curseur dedans
   const listRef = useRef(null);
 
@@ -44,6 +44,15 @@ export default function SuiviTable({ rows, loading, error, status, online, onRet
   }
 
   const setRow = (id, patch) => update((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  // En quittant le champ « Personne » : nom remis au propre et lignes
+  // regroupées par personne (pas pendant la frappe, sinon la ligne sauterait).
+  function settleWho(id) {
+    const next = groupRows(
+      rows.map((r) => (r.id === id && canonWho(r.who) !== r.who ? { ...r, who: canonWho(r.who) } : r))
+    );
+    const changed = next.some((r, i) => r !== rows[i]);
+    if (changed) update(() => next);
+  }
   // Les étapes se suivent : cocher une étape coche aussi toutes celles d'avant
   // (« Envoyé » => commandé, livré, emballé) ; décocher une étape décoche aussi
   // celles d'après.
@@ -77,18 +86,6 @@ export default function SuiviTable({ rows, loading, error, status, online, onRet
   // Récapitulatif : combien de cadeaux à chaque étape (lignes avec un cadeau
   // ou au moins une case cochée).
   const filled = rows.filter((r) => r.gift.trim() || STEPS.some((s) => r[s.key]));
-  const statusText =
-    status === "pending"
-      ? "Modification en cours…"
-      : status === "saving"
-      ? "Enregistrement…"
-      : status === "saved"
-      ? "Enregistré ✓"
-      : status === "error"
-      ? online
-        ? "Échec de l'enregistrement, nouvel essai à la prochaine modification."
-        : "Hors ligne : ce sera enregistré au retour du réseau."
-      : "Enregistrement automatique";
 
   return (
     <div className="suivi" ref={listRef}>
@@ -119,10 +116,11 @@ export default function SuiviTable({ rows, loading, error, status, online, onRet
           <p className="suivi-empty">Aucune ligne. Ajoute une personne et le cadeau que tu lui prépares.</p>
         )}
 
-        {rows.map((r) => {
+        {rows.map((r, idx) => {
+          const grouped = samePerson(rows[idx - 1], r);
           const member = MEMBERS.includes(r.who);
           return (
-            <div key={r.id} data-row={r.id} className="suivi-row" role="row">
+            <div key={r.id} data-row={r.id} className={"suivi-row" + (grouped ? " is-grouped" : "")} role="row">
               <label className={"suivi-who-cell" + (member ? " is-member" : "")} style={member ? { "--c": avatarColor(r.who) } : undefined}>
                 {member ? (
                   <Avatar name={r.who} size="xs" />
@@ -139,6 +137,7 @@ export default function SuiviTable({ rows, loading, error, status, online, onRet
                   placeholder="Personne"
                   aria-label="Personne"
                   onChange={(e) => setRow(r.id, { who: e.target.value })}
+                  onBlur={() => settleWho(r.id)}
                 />
               </label>
               <input
@@ -192,7 +191,6 @@ export default function SuiviTable({ rows, loading, error, status, online, onRet
           <Icon name="plus" size={17} />
           Ajouter une ligne
         </button>
-        <span className={"notes-status" + (status === "error" ? " is-dirty" : "")}>{statusText}</span>
       </div>
     </div>
   );

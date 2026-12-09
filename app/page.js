@@ -164,6 +164,8 @@ export default function Home() {
   // Onglets de la rubrique Notes : la page libre, ou le tableau de suivi.
   const [notesTab, setNotesTab] = useState("notes"); // "notes" | "suivi"
   const suivi = useSuivi(pin, me, auth.authed, online);
+  // Modifications en attente dans l'un ou l'autre onglet.
+  const unsaved = notesDirty || suivi.dirty;
   // Le suivi se charge à sa première ouverture (1 requête), puis reste en mémoire.
   useEffect(() => {
     if (section === "notes" && notesTab === "suivi" && auth.authed && me && !suivi.rows && !suivi.loading && !suivi.error)
@@ -207,24 +209,55 @@ export default function Home() {
     setNotesError("");
   }, [me, auth.authed]);
 
+  // Bouton « Enregistrer » commun aux onglets Notes et Suivi : enregistre ce
+  // qui a changé dans l'un et l'autre (pas d'enregistrement automatique).
+  const [saveStatus, setSaveStatus] = useState(""); // "", "saving", "saved", "error"
+  async function saveAll() {
+    if (!unsaved || !online || saveStatus === "saving") return;
+    setSaveStatus("saving");
+    try {
+      if (notesDirty) await saveNotes();
+      if (suivi.dirty) await suivi.save();
+      setSaveStatus("saved");
+    } catch {
+      setSaveStatus("error");
+    }
+  }
+  useEffect(() => {
+    if (unsaved && saveStatus === "saved") setSaveStatus("");
+  }, [unsaved, saveStatus]);
+  // Ctrl/Cmd+S dans la rubrique Notes (les deux onglets).
+  useEffect(() => {
+    if (section !== "notes") return;
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        saveAll();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   // Fermer l'onglet avec des modifications non enregistrées : le navigateur prévient.
   useEffect(() => {
-    if (!notesDirty) return;
+    if (!unsaved) return;
     const warn = (e) => {
       e.preventDefault();
       e.returnValue = "";
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [notesDirty]);
+  }, [unsaved]);
 
   // Quitter les notes avec des modifications non enregistrées : on demande.
   function leaveNotes(action) {
-    if (section === "notes" && notesDirty) {
+    if (section === "notes" && unsaved) {
       askConfirm(
         "Attention : toutes les informations non sauvegardées seront perdues.",
         () => {
-          setNotesDraft(notes.text);
+          if (notes) setNotesDraft(notes.text);
+          suivi.discard();
           action();
         },
         "Quitter sans enregistrer"
@@ -763,6 +796,7 @@ export default function Home() {
               >
                 <Icon name="check" size={16} strokeWidth={2.2} />
                 Suivi des cadeaux
+                {suivi.dirty && <span className="chip-dot" aria-label="non enregistré" />}
               </button>
             </div>
             {notesTab === "notes" ? (
@@ -774,7 +808,7 @@ export default function Home() {
                 draft={notesDraft}
                 onDraft={setNotesDraft}
                 online={online}
-                onSave={saveNotes}
+                onSave={saveAll}
                 onRetry={loadNotes}
                 onMention={guardedOpenList}
               />
@@ -783,13 +817,39 @@ export default function Home() {
                 rows={suivi.rows}
                 loading={suivi.loading}
                 error={suivi.error}
-                status={suivi.status}
                 online={online}
                 onRetry={suivi.load}
                 update={suivi.update}
                 onConfirm={askConfirm}
               />
             )}
+
+            {/* Enregistrement commun aux deux onglets */}
+            {(notes || suivi.rows) && (
+              <div className="notes-bar">
+                <span className={"notes-status" + (unsaved ? " is-dirty" : "")}>
+                  {saveStatus === "saving"
+                    ? "Enregistrement…"
+                    : saveStatus === "error"
+                    ? "Échec de l'enregistrement, réessaie."
+                    : unsaved
+                    ? "Modifications non enregistrées"
+                    : saveStatus === "saved"
+                    ? "Enregistré ✓"
+                    : "Tout est enregistré"}
+                </span>
+                <button
+                  className="btn btn-primary"
+                  onClick={saveAll}
+                  disabled={!unsaved || !online || saveStatus === "saving"}
+                  title={online ? "Enregistrer les notes et le suivi (Ctrl+S)" : "Enregistrement possible seulement en ligne"}
+                >
+                  <Icon name="check" size={17} strokeWidth={2.2} />
+                  Enregistrer
+                </button>
+              </div>
+            )}
+            {!online && <p className="hint">Hors ligne : tu pourras enregistrer au retour du réseau.</p>}
           </section>
         )}
 

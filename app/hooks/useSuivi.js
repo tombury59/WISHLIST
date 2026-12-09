@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { MEMBERS } from "../lib/members";
+import { norm } from "../lib/richtext";
 import { request } from "../lib/http";
 
-// Tableau de suivi des cadeaux (perso). Enregistrement automatique, regroupé :
-// on attend un court instant après la dernière modification avant d'envoyer
-// (1 commande en base par envoi), et on envoie ce qui reste quand l'appli
-// passe en arrière-plan ou se ferme.
-const SAVE_DELAY_MS = 1800;
+// Tableau de suivi des cadeaux (perso). Pas d'enregistrement automatique :
+// les modifications sont enregistrées avec le bouton « Enregistrer » commun aux
+// onglets Notes et Suivi (1 commande en base par enregistrement).
 
 // Les étapes, dans l'ordre (cocher une étape coche aussi celles d'avant).
 export const STEPS = [
@@ -18,6 +17,36 @@ export const STEPS = [
   { key: "s", label: "Envoyé" },
 ];
 
+// Nom saisi -> nom propre : « @Denis » ou « denis » deviennent « Denis ».
+export function canonWho(who) {
+  const w = String(who || "").replace(/^@+/, "").trim();
+  return MEMBERS.find((m) => norm(m) === norm(w)) || w;
+}
+
+// Regroupe les lignes par personne : la famille (dans l'ordre habituel), puis
+// les autres (dans l'ordre où ils apparaissent), puis les lignes sans nom. À
+// l'intérieur d'une personne, l'ordre des lignes est conservé.
+export function groupRows(rows) {
+  const firstSeen = new Map();
+  rows.forEach((r, i) => {
+    const k = norm(r.who.trim());
+    if (k && !firstSeen.has(k)) firstSeen.set(k, i);
+  });
+  const key = (r) => {
+    const w = r.who.trim();
+    if (!w) return [2, 0];
+    const m = MEMBERS.indexOf(w);
+    return m >= 0 ? [0, m] : [1, firstSeen.get(norm(w))];
+  };
+  return rows
+    .map((r, i) => ({ r, i, k: key(r) }))
+    .sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.i - b.i)
+    .map((x) => x.r);
+}
+
+// Même personne (pour l'affichage groupé).
+export const samePerson = (a, b) => !!a && !!b && a.who.trim() !== "" && norm(a.who.trim()) === norm(b.who.trim());
+
 export const newRowId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 // Au départ : une ligne par membre de la famille (sauf soi).
@@ -26,25 +55,16 @@ function defaultRows(me) {
 }
 
 export function useSuivi(pin, me, enabled, online) {
-  const [rows, setRows] = useState(null);
+  const [rows, setRows] = useState(null); // lignes affichées (avec les modifications)
+  const [saved, setSaved] = useState(null); // dernières lignes enregistrées
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [status, setStatus] = useState("idle"); // idle | pending | saving | saved | error
-  const pendingRef = useRef(null); // { rows, pin, me } à envoyer
-  const timerRef = useRef(null);
-  const ctxRef = useRef({ pin, me });
-  ctxRef.current = { pin, me };
 
-  // Changement de profil / déconnexion : on envoie ce qui restait (au nom de
-  // l'ancien profil), puis on repart de zéro.
+  // Changement de profil / déconnexion : on repart de zéro.
   useEffect(() => {
-    if (pendingRef.current) send(true);
-    clearTimeout(timerRef.current);
-    pendingRef.current = null;
     setRows(null);
+    setSaved(null);
     setError("");
-    setStatus("idle");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me, enabled]);
 
   async function load() {
@@ -53,8 +73,9 @@ export function useSuivi(pin, me, enabled, online) {
     setError("");
     try {
       const data = await request(`/api/suivi?member=${encodeURIComponent(me)}`, pin);
-      setRows(data.rows ?? defaultRows(me));
-      setStatus(data.at ? "saved" : "idle");
+      const initial = data.rows ? groupRows(data.rows) : defaultRows(me);
+      setRows(initial);
+      setSaved(initial);
     } catch {
       setError(online ? "Impossible de charger ton suivi pour le moment." : "Ton suivi n'est pas disponible hors ligne.");
     } finally {
@@ -62,55 +83,28 @@ export function useSuivi(pin, me, enabled, online) {
     }
   }
 
-  async function send(keepalive = false) {
-    const data = pendingRef.current;
-    if (!data) return;
-    const { rows, pin, me } = data;
-    pendingRef.current = null;
-    clearTimeout(timerRef.current);
-    if (!keepalive) setStatus("saving");
-    try {
-      await request("/api/suivi", pin, {
-        method: "PUT",
-        body: JSON.stringify({ member: me, rows }),
-        keepalive,
-      });
-      if (!pendingRef.current) setStatus("saved");
-    } catch {
-      // Échec (hors ligne…) : on garde de quoi réessayer.
-      if (!pendingRef.current) pendingRef.current = data;
-      setStatus("error");
-    }
-  }
+  const dirty = rows !== null && JSON.stringify(rows) !== JSON.stringify(saved);
 
-  // Applique une modification puis programme l'envoi.
+  // Applique une modification (sans enregistrer).
   function update(fn) {
-    setRows((cur) => {
-      const next = fn(cur || []);
-      pendingRef.current = { rows: next, ...ctxRef.current };
-      return next;
-    });
-    setStatus("pending");
-    clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => send(), SAVE_DELAY_MS);
+    setRows((cur) => fn(cur || []));
   }
 
-  // Envoi immédiat de ce qui reste quand l'appli se cache / se ferme, et
-  // nouvel essai au retour du réseau.
-  useEffect(() => {
-    const flush = () => pendingRef.current && send(true);
-    const onHide = () => document.visibilityState === "hidden" && flush();
-    const onOnline = () => pendingRef.current && send();
-    window.addEventListener("pagehide", flush);
-    document.addEventListener("visibilitychange", onHide);
-    window.addEventListener("online", onOnline);
-    return () => {
-      window.removeEventListener("pagehide", flush);
-      document.removeEventListener("visibilitychange", onHide);
-      window.removeEventListener("online", onOnline);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Enregistre les lignes actuelles. Lève une erreur en cas d'échec.
+  async function save() {
+    if (!dirty) return;
+    const current = rows;
+    await request("/api/suivi", pin, {
+      method: "PUT",
+      body: JSON.stringify({ member: me, rows: current }),
+    });
+    setSaved(current);
+  }
 
-  return { rows, loading, error, status, load, update };
+  // Abandonne les modifications non enregistrées.
+  function discard() {
+    setRows(saved);
+  }
+
+  return { rows, loading, error, dirty, load, update, save, discard };
 }
