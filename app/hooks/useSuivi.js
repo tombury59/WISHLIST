@@ -10,11 +10,12 @@ import { request } from "../lib/http";
 // passe en arrière-plan ou se ferme.
 const SAVE_DELAY_MS = 1800;
 
+// Les étapes, dans l'ordre (cocher une étape coche aussi celles d'avant).
 export const STEPS = [
-  { key: "c", label: "Commandé", icon: "🛒" },
-  { key: "l", label: "Livré", icon: "📦" },
-  { key: "e", label: "Emballé", icon: "🎁" },
-  { key: "s", label: "Envoyé", icon: "✉️" },
+  { key: "c", label: "Commandé" },
+  { key: "l", label: "Livré" },
+  { key: "e", label: "Emballé" },
+  { key: "s", label: "Envoyé" },
 ];
 
 export const newRowId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

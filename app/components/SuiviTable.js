@@ -44,7 +44,23 @@ export default function SuiviTable({ rows, loading, error, status, online, onRet
   }
 
   const setRow = (id, patch) => update((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-  const toggle = (id, key) => update((rs) => rs.map((r) => (r.id === id ? { ...r, [key]: r[key] ? 0 : 1 } : r)));
+  // Les étapes se suivent : cocher une étape coche aussi toutes celles d'avant
+  // (« Envoyé » => commandé, livré, emballé) ; décocher une étape décoche aussi
+  // celles d'après.
+  const toggle = (id, key) =>
+    update((rs) =>
+      rs.map((r) => {
+        if (r.id !== id) return r;
+        const i = STEPS.findIndex((s) => s.key === key);
+        const on = !r[key];
+        const next = { ...r };
+        STEPS.forEach((s, j) => {
+          if (on && j <= i) next[s.key] = 1;
+          if (!on && j >= i) delete next[s.key];
+        });
+        return next;
+      })
+    );
   function addRow(who = "") {
     const id = newRowId();
     update((rs) => [...rs, { id, who, gift: "" }]);
@@ -79,7 +95,7 @@ export default function SuiviTable({ rows, loading, error, status, online, onRet
       <div className="suivi-summary">
         {STEPS.map((s) => (
           <span key={s.key} className="suivi-count">
-            <span aria-hidden="true">{s.icon}</span> {s.label}{" "}
+            {s.label}{" "}
             <b>
               {filled.filter((r) => r[s.key]).length}/{filled.length}
             </b>
@@ -93,7 +109,7 @@ export default function SuiviTable({ rows, loading, error, status, online, onRet
           <span role="columnheader">Cadeau</span>
           {STEPS.map((s) => (
             <span key={s.key} role="columnheader" className="suivi-head-step">
-              {s.icon} {s.label}
+              {s.label}
             </span>
           ))}
           <span />
