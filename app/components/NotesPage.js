@@ -197,8 +197,7 @@ export default function NotesPage({
   // ---------- Chargement / erreur ----------
   if (!notes) {
     return (
-      <section className="page notes-page">
-        <NotesHead me={me} />
+      <div className="notes-body">
         {loading || !error ? (
           <div className="empty-state empty-loading">
             <ClovisArt pose="fouille" width={120} className="empty-art" />
@@ -216,7 +215,7 @@ export default function NotesPage({
             )}
           </div>
         )}
-      </section>
+      </div>
     );
   }
 
@@ -224,8 +223,7 @@ export default function NotesPage({
   const near = draft.length > NOTES_MAX * 0.9;
 
   return (
-    <section className="page notes-page">
-      <NotesHead me={me} />
+    <div className="notes-body">
 
       <div className="card notes-card">
         <div className={"notes-editor" + (typing ? " is-typing" : "")}>
@@ -346,11 +344,11 @@ export default function NotesPage({
         </button>
       </div>
       {!online && <p className="hint">Hors ligne : tu pourras enregistrer au retour du réseau.</p>}
-    </section>
+    </div>
   );
 }
 
-function NotesHead({ me }) {
+export function NotesHead({ me }) {
   return (
     <header className="page-head">
       <span className="page-avatar notes-icon">

@@ -4097,3 +4097,184 @@ body.notes-typing .notes-mirror .note-link { pointer-events: none; }
   color: var(--text);
   -webkit-text-fill-color: var(--text);
 }
+
+/* ------------------------------------------------------------------
+   22. Notes : onglets et tableau de suivi des cadeaux
+   ------------------------------------------------------------------ */
+.notes-tabs { margin-bottom: 14px; }
+.notes-tabs .chip { gap: 7px; }
+.chip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+
+.suivi-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0 2px 12px;
+  color: var(--faint);
+  font-size: 13.5px;
+}
+.suivi-count b { color: var(--text); font-weight: 600; }
+
+.suivi-table { padding: 4px 0; overflow: visible; }
+
+/* Une ligne : grille. Ordinateur : vrai tableau (les 4 cases sont des
+   colonnes). Téléphone : petite carte (personne + cadeau, cases dessous). */
+.suivi-row {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) repeat(4, 100px) 36px;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+}
+.suivi-row:first-child,
+.suivi-head + .suivi-row { border-top: 0; }
+.suivi-steps { display: contents; }
+
+.suivi-head {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  color: var(--faint);
+  font-size: 12.5px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+}
+.suivi-head-step { text-align: center; white-space: nowrap; }
+
+.suivi-who-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.suivi-who-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--faint);
+}
+.suivi-who,
+.suivi-gift {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px; /* pas de zoom automatique sur iPhone */
+}
+.suivi-who:hover,
+.suivi-gift:hover { border-color: var(--border); }
+.suivi-who:focus,
+.suivi-gift:focus {
+  outline: none;
+  border-color: var(--accent-line);
+  background: var(--surface-2);
+}
+.suivi-who::placeholder,
+.suivi-gift::placeholder { color: var(--faint); }
+.suivi-who-cell.is-member .suivi-who { color: var(--c); font-weight: 600; }
+
+/* Case à cocher */
+.suivi-step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--faint);
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.suivi-step-label { display: none; }
+.suivi-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--border-strong);
+  border-radius: 7px;
+  color: #fff;
+  transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+.suivi-step:hover .suivi-box { border-color: var(--accent-line); }
+.suivi-step.is-on .suivi-box {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: #0f2a1c;
+  animation: suivi-tick 0.25s ease;
+}
+@keyframes suivi-tick {
+  50% { transform: scale(1.18); }
+}
+
+.suivi-del { color: var(--faint); justify-self: end; }
+.suivi-empty { padding: 18px; color: var(--faint); font-size: 14px; text-align: center; }
+
+.suivi-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+/* Téléphone / écran étroit : une carte par ligne */
+@media (max-width: 760px) {
+  .suivi-head { display: none; }
+  .suivi-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px;
+    grid-template-areas:
+      "who gift del"
+      "steps steps steps";
+    padding: 10px 10px 12px;
+  }
+  .suivi-row:first-child { border-top: 0; }
+  .suivi-who-cell { grid-area: who; }
+  .suivi-gift { grid-area: gift; }
+  .suivi-del { grid-area: del; }
+  .suivi-steps {
+    grid-area: steps;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .suivi-step {
+    flex-direction: column;
+    gap: 4px;
+    min-height: 48px;
+    padding: 5px 2px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    font-size: 11.5px;
+  }
+  .suivi-step.is-on {
+    border-color: color-mix(in srgb, var(--ok) 55%, transparent);
+    background: color-mix(in srgb, var(--ok) 12%, transparent);
+    color: var(--text);
+  }
+  .suivi-step-label { display: block; white-space: nowrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .suivi-step.is-on .suivi-box { animation: none; }
+}

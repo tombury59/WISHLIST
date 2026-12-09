@@ -29,7 +29,9 @@ import SortableWishList from "./components/SortableWishList";
 import CommentsPanel from "./components/CommentsPanel";
 import GiftsPage from "./components/GiftsPage";
 import ActivityPage from "./components/ActivityPage";
-import NotesPage from "./components/NotesPage";
+import NotesPage, { NotesHead } from "./components/NotesPage";
+import SuiviTable from "./components/SuiviTable";
+import { useSuivi } from "./hooks/useSuivi";
 import ConfirmModal from "./components/ConfirmModal";
 import EditModal from "./components/EditModal";
 import OfflineBanner from "./components/OfflineBanner";
@@ -159,6 +161,15 @@ export default function Home() {
   const [notesLoading, setNotesLoading] = useState(false);
   const [notesError, setNotesError] = useState("");
   const notesDirty = notes !== null && notesDraft !== notes.text;
+  // Onglets de la rubrique Notes : la page libre, ou le tableau de suivi.
+  const [notesTab, setNotesTab] = useState("notes"); // "notes" | "suivi"
+  const suivi = useSuivi(pin, me, auth.authed, online);
+  // Le suivi se charge à sa première ouverture (1 requête), puis reste en mémoire.
+  useEffect(() => {
+    if (section === "notes" && notesTab === "suivi" && auth.authed && me && !suivi.rows && !suivi.loading && !suivi.error)
+      suivi.load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [section, notesTab, auth.authed, me, suivi.rows]);
 
   async function loadNotes() {
     if (!me) return;
@@ -476,7 +487,8 @@ export default function Home() {
       text: (
         <>
           Tes <strong>notes</strong>, rien qu'à toi&nbsp;: personne d'autre ne peut les lire.
-          Tape <strong>@</strong> pour citer quelqu'un, puis touche son nom pour ouvrir sa liste.
+          Tape <strong>@</strong> pour citer quelqu'un. Et dans <strong>Suivi des cadeaux</strong>,
+          coche où en est chaque cadeau&nbsp;: commandé, livré, emballé, envoyé.
         </>
       ),
     },
@@ -729,18 +741,56 @@ export default function Home() {
         {/* ================= ACTIVITÉ ================= */}
         {/* ================= NOTES ================= */}
         {section === "notes" && (
-          <NotesPage
-            me={me}
-            notes={notes}
-            loading={notesLoading}
-            error={notesError}
-            draft={notesDraft}
-            onDraft={setNotesDraft}
-            online={online}
-            onSave={saveNotes}
-            onRetry={loadNotes}
-            onMention={guardedOpenList}
-          />
+          <section className="page notes-page">
+            <NotesHead me={me} />
+            <div className="filter notes-tabs" role="tablist" aria-label="Mes notes">
+              <button
+                role="tab"
+                aria-selected={notesTab === "notes"}
+                className={"chip" + (notesTab === "notes" ? " is-on" : "")}
+                onClick={() => setNotesTab("notes")}
+              >
+                <Icon name="note" size={16} />
+                Notes
+                {notesDirty && <span className="chip-dot" aria-label="non enregistrées" />}
+              </button>
+              <button
+                role="tab"
+                aria-selected={notesTab === "suivi"}
+                className={"chip" + (notesTab === "suivi" ? " is-on" : "")}
+                onClick={() => setNotesTab("suivi")}
+                data-tour="notes-suivi"
+              >
+                <Icon name="check" size={16} strokeWidth={2.2} />
+                Suivi des cadeaux
+              </button>
+            </div>
+            {notesTab === "notes" ? (
+              <NotesPage
+                me={me}
+                notes={notes}
+                loading={notesLoading}
+                error={notesError}
+                draft={notesDraft}
+                onDraft={setNotesDraft}
+                online={online}
+                onSave={saveNotes}
+                onRetry={loadNotes}
+                onMention={guardedOpenList}
+              />
+            ) : (
+              <SuiviTable
+                rows={suivi.rows}
+                loading={suivi.loading}
+                error={suivi.error}
+                status={suivi.status}
+                online={online}
+                onRetry={suivi.load}
+                update={suivi.update}
+                onConfirm={askConfirm}
+              />
+            )}
+          </section>
         )}
 
         {section === "activity" && (
