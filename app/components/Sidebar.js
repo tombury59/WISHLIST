@@ -1,9 +1,15 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { MEMBERS } from "../lib/members";
+import { STORAGE } from "../lib/constants";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
 
 // Navigation latérale (grand écran) : ma liste, les cadeaux (à offrir / reçus),
-// l'activité, puis toute la famille, et mon compte en bas.
+// les notes, l'activité, puis toute la famille, et mon compte en bas.
+// Elle se replie en une fine barre d'icônes (le contenu prend la place) ; le
+// choix est retenu sur l'appareil.
 export default function Sidebar({
   me,
   section,
@@ -16,8 +22,32 @@ export default function Sidebar({
   const others = MEMBERS.filter((m) => m !== me);
   const onLists = section === "lists";
 
+  const [collapsed, setCollapsed] = useState(false);
+  const [ready, setReady] = useState(false); // pas d'animation au chargement
+  useEffect(() => {
+    try {
+      setCollapsed(localStorage.getItem(STORAGE.sideCollapsed) === "1");
+    } catch {
+      /* stockage indisponible : dépliée */
+    }
+    const t = setTimeout(() => setReady(true), 50);
+    return () => clearTimeout(t);
+  }, []);
+  function toggle() {
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem(STORAGE.sideCollapsed, c ? "0" : "1");
+      } catch {
+        /* ignore */
+      }
+      return !c;
+    });
+  }
+  // Infobulle (nom de la rubrique) quand seules les icônes sont visibles.
+  const tip = (label) => (collapsed ? label : undefined);
+
   return (
-    <aside className="side">
+    <aside className={"side" + (collapsed ? " is-collapsed" : "") + (ready ? " is-ready" : "")}>
       <div className="brand">
         <span className="brand-mark">
           <Icon name="gift" size={20} />
@@ -26,12 +56,23 @@ export default function Sidebar({
           <strong>Souhaits</strong>
           <small>La liste de la famille</small>
         </span>
+        <button
+          type="button"
+          className="icon-btn icon-btn-sm side-toggle"
+          onClick={toggle}
+          aria-label={collapsed ? "Déplier le menu" : "Replier le menu"}
+          title={collapsed ? "Déplier le menu" : "Replier le menu"}
+          aria-expanded={!collapsed}
+        >
+          <Icon name={collapsed ? "chevronRight" : "chevronLeft"} size={17} />
+        </button>
       </div>
 
       <nav className="side-nav" aria-label="Rubriques">
         <button
           className={"side-item" + (onLists && active === me ? " is-active" : "")}
           onClick={() => onOpenList(me)}
+          title={tip("Ma liste")}
         >
           <Icon name="list" size={18} />
           <span className="side-label">Ma liste</span>
@@ -41,6 +82,7 @@ export default function Sidebar({
           className={"side-item" + (section === "gifts" ? " is-active" : "")}
           onClick={() => onGo("gifts")}
           data-tour="nav-gifts"
+          title={tip("Cadeaux")}
         >
           <Icon name="gift" size={18} />
           <span className="side-label">Cadeaux</span>
@@ -50,6 +92,7 @@ export default function Sidebar({
           className={"side-item" + (section === "notes" ? " is-active" : "")}
           onClick={() => onGo("notes")}
           data-tour="nav-notes"
+          title={tip("Mes notes")}
         >
           <Icon name="note" size={18} />
           <span className="side-label">Mes notes</span>
@@ -58,6 +101,7 @@ export default function Sidebar({
           className={"side-item" + (section === "activity" ? " is-active" : "")}
           onClick={() => onGo("activity")}
           data-tour="nav-activity"
+          title={tip("Activité")}
         >
           <Icon name="clock" size={18} />
           <span className="side-label">Activité</span>
@@ -71,6 +115,7 @@ export default function Sidebar({
             key={m}
             className={"side-item" + (onLists && active === m ? " is-active" : "")}
             onClick={() => onOpenList(m)}
+            title={tip(m)}
           >
             <Avatar name={m} size="sm" />
             <span className="side-label">{m}</span>
@@ -83,6 +128,7 @@ export default function Sidebar({
         className={"side-item side-account" + (section === "account" ? " is-active" : "")}
         onClick={() => onGo("account")}
         data-tour="nav-account"
+        title={tip(`${me} — mon compte`)}
       >
         <Avatar name={me} size="sm" />
         <span className="side-label">

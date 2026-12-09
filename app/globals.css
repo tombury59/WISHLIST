@@ -4291,3 +4291,121 @@ body.notes-typing .notes-mirror .note-link { pointer-events: none; }
 .suivi-row.is-grouped .suivi-who:not(:focus) { opacity: 0.45; }
 .suivi-row.is-grouped .avatar,
 .suivi-row.is-grouped .suivi-who-icon { visibility: hidden; }
+
+/* ------------------------------------------------------------------
+   23. Colonne de gauche repliable (ordinateur)
+   ------------------------------------------------------------------ */
+@media (min-width: 900px) {
+  .side.is-ready {
+    transition: width 0.22s ease, padding 0.22s ease;
+  }
+  .brand { position: relative; }
+  .side-toggle {
+    margin-left: auto;
+    color: var(--faint);
+  }
+  .side-item { position: relative; }
+
+  /* Repliée : une fine barre d'icônes */
+  .side.is-collapsed {
+    width: 76px;
+    padding: 18px 10px 14px;
+    overflow-x: hidden;
+  }
+  .side.is-collapsed .brand {
+    flex-direction: column;
+    gap: 10px;
+    padding: 0 0 14px;
+  }
+  .side.is-collapsed .side-toggle { margin-left: 0; }
+  .side.is-collapsed .brand-text,
+  .side.is-collapsed .side-label { display: none; }
+  .side.is-collapsed .side-item {
+    justify-content: center;
+    gap: 0;
+    padding: 6px 0;
+  }
+  .side.is-collapsed .side-item > .icon { width: auto; }
+  .side.is-collapsed .side-title {
+    margin: 16px 0 8px;
+    overflow: hidden;
+    text-align: center;
+    white-space: nowrap;
+    text-overflow: clip;
+    font-size: 0;
+  }
+  /* « La famille » devient un simple trait */
+  .side.is-collapsed .side-title::before {
+    content: "";
+    display: block;
+    width: 28px;
+    height: 2px;
+    margin: 0 auto;
+    border-radius: 2px;
+    background: var(--border-strong);
+  }
+  /* Compteurs : petite pastille sur l'icône */
+  .side.is-collapsed .side-item .count {
+    position: absolute;
+    top: 2px;
+    right: 6px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    font-size: 10.5px;
+    line-height: 17px;
+  }
+  .side.is-collapsed .side-account { padding: 8px 0; }
+}
+
+/* ------------------------------------------------------------------
+   24. Barres de défilement aux couleurs de l'appli
+   Fines et arrondies, discrètes au repos, corail au survol et pendant
+   qu'on les fait glisser. (Le bandeau des membres garde sa barre masquée.)
+   ------------------------------------------------------------------ */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent; /* marge autour du curseur */
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 16%, transparent) padding-box;
+  min-height: 40px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--accent);
+}
+/* Zones plus petites (colonne de gauche, listes déroulantes…) : plus fine */
+.side::-webkit-scrollbar,
+.mention-list::-webkit-scrollbar,
+.comments-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+.side::-webkit-scrollbar-thumb,
+.mention-list::-webkit-scrollbar-thumb,
+.comments-scroll::-webkit-scrollbar-thumb {
+  border-width: 2px;
+}
+/* La barre de la colonne de gauche n'apparaît qu'au survol */
+.side::-webkit-scrollbar-thumb { background-color: transparent; }
+.side:hover::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--text) 16%, transparent); }
+.side:hover::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+
+/* Firefox : seulement couleur et finesse (pas de forme personnalisable) */
+@supports (-moz-appearance: none) {
+  html,
+  .side,
+  .mention-list,
+  .comments-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--text) 18%, transparent) transparent;
+  }
+}

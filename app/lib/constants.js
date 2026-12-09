@@ -20,4 +20,5 @@ export const STORAGE = {
   biometric: "family-biometric", // localStorage : profils enrôlés (biométrie) sur cet appareil
   installHint: "family-install-hint", // localStorage : bandeau « Installe l'appli » masqué
   tour: "family-tour", // localStorage : tuto de première visite déjà vu
+  sideCollapsed: "family-side-collapsed", // localStorage : colonne de gauche repliée (ordinateur)
 };
