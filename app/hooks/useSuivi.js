@@ -11,10 +11,10 @@ import { request } from "../lib/http";
 
 // Les étapes, dans l'ordre (cocher une étape coche aussi celles d'avant).
 export const STEPS = [
-  { key: "c", label: "Commandé" },
-  { key: "l", label: "Livré" },
-  { key: "e", label: "Emballé" },
-  { key: "s", label: "Envoyé" },
+  { key: "c", label: "Commandé", icon: "cart" },
+  { key: "l", label: "Livré", icon: "package" },
+  { key: "e", label: "Emballé", icon: "gift" },
+  { key: "s", label: "Envoyé", icon: "truck" },
 ];
 
 // Nom saisi -> nom propre : « @Denis » ou « denis » deviennent « Denis ».

@@ -30,6 +30,26 @@ const PATHS = {
   ),
   plus: <path d="M5 12h14M12 5v14" />,
   x: <path d="M18 6 6 18M6 6l12 12" />,
+  cart: (
+    <>
+      <circle cx="9" cy="20" r="1.3" />
+      <circle cx="18" cy="20" r="1.3" />
+      <path d="M2.5 3.5h2.6l2.3 11h11.2l2-8H6.3" />
+    </>
+  ),
+  package: (
+    <>
+      <path d="M21 8 12 3 3 8v8l9 5 9-5Z" />
+      <path d="m3 8 9 5 9-5M12 13v8" />
+    </>
+  ),
+  truck: (
+    <>
+      <path d="M2 6h11v10H2zM13 10h4.5L21 13.5V16h-8" />
+      <circle cx="6.5" cy="17.5" r="1.8" />
+      <circle cx="17" cy="17.5" r="1.8" />
+    </>
+  ),
   edit: (
     <>
       <path d="M12 20h9" />

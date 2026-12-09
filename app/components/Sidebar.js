@@ -47,6 +47,7 @@ export default function Sidebar({
   const tip = (label) => (collapsed ? label : undefined);
 
   return (
+    <>
     <aside className={"side" + (collapsed ? " is-collapsed" : "") + (ready ? " is-ready" : "")}>
       <div className="brand">
         <span className="brand-mark">
@@ -56,16 +57,19 @@ export default function Sidebar({
           <strong>Souhaits</strong>
           <small>La liste de la famille</small>
         </span>
-        <button
-          type="button"
-          className="icon-btn icon-btn-sm side-toggle"
-          onClick={toggle}
-          aria-label={collapsed ? "Déplier le menu" : "Replier le menu"}
-          title={collapsed ? "Déplier le menu" : "Replier le menu"}
-          aria-expanded={!collapsed}
-        >
-          <Icon name={collapsed ? "chevronRight" : "chevronLeft"} size={17} />
-        </button>
+        {/* Dépliée : bouton pour replier, à côté du logo. */}
+        {!collapsed && (
+          <button
+            type="button"
+            className="icon-btn icon-btn-sm side-toggle"
+            onClick={toggle}
+            aria-label="Replier le menu"
+            title="Replier le menu"
+            aria-expanded="true"
+          >
+            <Icon name="chevronLeft" size={17} />
+          </button>
+        )}
       </div>
 
       <nav className="side-nav" aria-label="Rubriques">
@@ -137,5 +141,21 @@ export default function Sidebar({
         </span>
       </button>
     </aside>
+    {/* Repliée : languette accrochée en haut à droite de la barre d'icônes,
+        pour la déplier (hors de la colonne pour ne pas être coupée par son
+        défilement). */}
+    {collapsed && (
+      <button
+        type="button"
+        className="side-tab"
+        onClick={toggle}
+        aria-label="Déplier le menu"
+        title="Déplier le menu"
+        aria-expanded="false"
+      >
+        <Icon name="chevronRight" size={15} strokeWidth={2.2} />
+      </button>
+    )}
+    </>
   );
 }

@@ -4110,73 +4110,115 @@ body.notes-typing .notes-mirror .note-link { pointer-events: none; }
   background: var(--warn);
 }
 
+/* Récapitulatif : 4 colonnes (icône, étape, compte) */
 .suivi-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  margin: 0 2px 12px;
-  color: var(--faint);
-  font-size: 13.5px;
-}
-.suivi-count b { color: var(--text); font-weight: 600; }
-
-.suivi-table { padding: 4px 0; overflow: visible; }
-
-/* Une ligne : grille. Ordinateur : vrai tableau (les 4 cases sont des
-   colonnes). Téléphone : petite carte (personne + cadeau, cases dessous). */
-.suivi-row {
   display: grid;
-  grid-template-columns: 140px minmax(0, 1fr) repeat(4, 78px) 32px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 14px;
+  padding: 12px 4px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+}
+.suivi-stat {
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 6px 10px;
-  padding: 8px 14px;
+  gap: 3px;
+  min-width: 0;
+  padding: 2px 4px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+.suivi-stat + .suivi-stat { border-left: 1px solid var(--border); }
+.suivi-stat .icon { margin-bottom: 2px; color: var(--text); }
+.suivi-stat b {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tableau : une ligne par cadeau */
+.suivi-table { padding: 0; overflow: hidden; border-radius: 18px; }
+
+.suivi-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) repeat(4, 76px) 34px;
+  align-items: center;
+  column-gap: 8px;
+  padding: 8px 10px 8px 16px;
   border-top: 1px solid var(--border);
 }
 .suivi-row:first-child,
 .suivi-head + .suivi-row { border-top: 0; }
+.suivi-row.is-grouped { border-top-color: transparent; }
 .suivi-steps { display: contents; }
+
+/* Fine barre de couleur à gauche, continue sur tous les cadeaux d'une même
+   personne (couleur du membre ; gris pour quelqu'un hors de l'appli). */
+.suivi-row.has-bar::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+  background: var(--c);
+}
+.suivi-head + .suivi-row.has-bar::before { top: 0; }
 
 .suivi-head {
   padding-top: 10px;
   padding-bottom: 10px;
-  color: var(--faint);
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
   font-size: 12.5px;
   font-weight: 600;
-  border-bottom: 1px solid var(--border);
 }
-.suivi-head-step { text-align: center; white-space: nowrap; }
+.suivi-head-gift { display: inline-flex; align-items: center; gap: 6px; }
+.suivi-head-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
 
+/* Personne | cadeau : du texte, modifiable au toucher */
 .suivi-who-cell {
   display: flex;
   align-items: center;
-  gap: 8px;
   min-width: 0;
-}
-.suivi-who-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--surface-2);
-  color: var(--faint);
+  padding-right: 8px;
+  border-right: 1px solid var(--border);
 }
 .suivi-who,
 .suivi-gift {
   width: 100%;
   min-width: 0;
-  padding: 7px 8px;
+  padding: 6px 4px;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: 8px;
   background: transparent;
   color: var(--text);
   font: inherit;
   font-size: 16px; /* pas de zoom automatique sur iPhone */
+  text-overflow: ellipsis;
 }
-.suivi-who:hover,
-.suivi-gift:hover { border-color: var(--border); }
+.suivi-who { font-weight: 700; }
+.suivi-gift {
+  display: block;
+  resize: none;
+  overflow: hidden;
+  line-height: 1.3;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .suivi-who:focus,
 .suivi-gift:focus {
   outline: none;
@@ -4184,21 +4226,17 @@ body.notes-typing .notes-mirror .note-link { pointer-events: none; }
   background: var(--surface-2);
 }
 .suivi-who::placeholder,
-.suivi-gift::placeholder { color: var(--faint); }
-.suivi-who-cell.is-member .suivi-who { color: var(--c); font-weight: 600; }
+.suivi-gift::placeholder { color: var(--faint); font-weight: 500; }
 
-/* Case à cocher */
+/* Cases rondes, vertes une fois cochées */
 .suivi-step {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 36px;
+  min-height: 40px;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--faint);
-  font: inherit;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -4208,25 +4246,24 @@ body.notes-typing .notes-mirror .note-link { pointer-events: none; }
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border: 2px solid var(--border-strong);
-  border-radius: 7px;
-  color: #fff;
+  border-radius: 50%;
+  color: #0f2a1c;
   transition: background 0.15s, border-color 0.15s, transform 0.15s;
 }
 .suivi-step:hover .suivi-box { border-color: var(--accent-line); }
 .suivi-step.is-on .suivi-box {
   border-color: var(--ok);
   background: var(--ok);
-  color: #0f2a1c;
   animation: suivi-tick 0.25s ease;
 }
 @keyframes suivi-tick {
   50% { transform: scale(1.18); }
 }
 
-.suivi-del { color: var(--faint); justify-self: end; }
+.suivi-del { justify-self: end; color: var(--faint); }
 .suivi-empty { padding: 18px; color: var(--faint); font-size: 14px; text-align: center; }
 
 .suivi-foot {
@@ -4238,59 +4275,26 @@ body.notes-typing .notes-mirror .note-link { pointer-events: none; }
   margin-top: 12px;
 }
 
-/* Téléphone / écran étroit : une carte par ligne */
+/* Téléphone : même tableau, plus serré ; en-têtes des étapes en icônes
+   (leurs noms sont dans le récapitulatif juste au-dessus). */
 @media (max-width: 760px) {
-  .suivi-head { display: none; }
   .suivi-row {
-    grid-template-columns: minmax(102px, 0.7fr) minmax(0, 1.6fr) 28px;
-    grid-template-areas:
-      "who gift del"
-      "steps steps steps";
-    padding: 10px 10px 12px;
+    grid-template-columns: 84px minmax(0, 1fr) repeat(4, 28px) 22px;
+    column-gap: 4px;
+    padding: 4px 2px 4px 10px;
   }
-  .suivi-row:first-child { border-top: 0; }
-  .suivi-who-cell { grid-area: who; }
-  .suivi-gift { grid-area: gift; }
-  .suivi-del { grid-area: del; }
-  .suivi-steps {
-    grid-area: steps;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .suivi-step {
-    flex-direction: column;
-    gap: 4px;
-    min-height: 40px;
-    padding: 4px 2px;
-    gap: 2px;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    font-size: 11.5px;
-  }
-  .suivi-step.is-on {
-    border-color: color-mix(in srgb, var(--ok) 55%, transparent);
-    background: color-mix(in srgb, var(--ok) 12%, transparent);
-    color: var(--text);
-  }
-  .suivi-step-label { display: block; white-space: nowrap; font-size: 11px; }
-  .suivi-step .suivi-box { width: 18px; height: 18px; border-radius: 6px; }
-  .suivi-who-cell .avatar,
-  .suivi-who-icon { display: none; } /* le prénom en couleur suffit, place pour le cadeau */
-  .suivi-who-cell { gap: 0; }
-  .suivi-row { gap: 6px 6px; }
+  .suivi-head { padding-top: 10px; padding-bottom: 10px; font-size: 12px; }
+  .suivi-head-step small { display: none; }
+  .suivi-who-cell { padding-right: 4px; }
+  .suivi-box { width: 22px; height: 22px; }
+  .suivi-who { padding-left: 2px; padding-right: 2px; text-overflow: clip; }
+  .suivi-stat { font-size: 12px; }
+  .suivi-del { width: 22px; height: 22px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .suivi-step.is-on .suivi-box { animation: none; }
 }
-
-/* Suivi : lignes d'une même personne regroupées (sans séparation, prénom
-   estompé : on voit d'un coup d'œil les cadeaux de chacun). */
-.suivi-row.is-grouped { border-top-color: transparent; padding-top: 2px; }
-.suivi-row.is-grouped .suivi-who:not(:focus) { opacity: 0.45; }
-.suivi-row.is-grouped .avatar,
-.suivi-row.is-grouped .suivi-who-icon { visibility: hidden; }
 
 /* ------------------------------------------------------------------
    23. Colonne de gauche repliable (ordinateur)
@@ -4541,4 +4545,84 @@ body.notes-typing .notes-mirror .note-link { pointer-events: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .period-card, .period-card:hover { transition: none; transform: none; }
+}
+
+/* Suivi : nom du cadeau affiché sur 3 lignes au plus, puis « … » ; on le
+   touche pour le modifier en entier. */
+.suivi-gift-text {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  padding: 6px 4px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+/* Le texte lui-même est limité à 3 lignes (la marge du bouton reste vide) */
+.suivi-gift-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.suivi-gift-text:hover { border-color: var(--border); }
+
+/* Prénom affiché (en petit, gras) ; touché, il devient un champ */
+.suivi-who-text {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 4px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: text;
+}
+.suivi-who-text:hover { border-color: var(--border); }
+.suivi-who-text.is-empty { color: var(--faint); font-weight: 500; }
+.suivi-gift-text.is-empty { color: var(--faint); }
+
+/* Languette pour déplier la colonne de gauche (ordinateur, colonne repliée) */
+.side-tab { display: none; }
+@media (min-width: 900px) {
+  .side-tab {
+    position: fixed;
+    top: 22px;
+    left: 75px; /* collée au bord droit de la barre repliée (76 px) */
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 46px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-left: 0;
+    border-radius: 0 12px 12px 0;
+    background: var(--surface);
+    color: var(--faint);
+    cursor: pointer;
+    transition: color 0.15s, background 0.15s, width 0.15s;
+  }
+  .side-tab:hover {
+    width: 24px;
+    background: var(--surface-2);
+    color: var(--accent);
+  }
 }
